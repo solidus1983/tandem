@@ -9,7 +9,7 @@ import { askShell } from './servers.jsx';
 import { useLive } from '../hooks.js';
 import { fromProxmox } from '../smart.js';
 import { SmartReport, diskReason, diskRowClass, smartVerdict } from './tn.jsx';
-import { ago, bytes, cpuClock, cpuName, duration, loadWords, pct, when } from '../format.js';
+import { ago, backupRetention, bytes, cpuClock, cpuName, duration, loadWords, pct, when } from '../format.js';
 import { Btn, Facts, Loading, Md, Meter, MoreBtn, Page, Search, Section, Status, Switch, Table, Tabs, useUI } from '../ui.jsx';
 
 import { AreaChart, Ring, SERIES, StackBar, MemoryRing } from '../charts.jsx';
@@ -1501,11 +1501,6 @@ export function Backups() {
     await ui.act(() => pve.del(`/cluster/backup/${enc(j.id)}`), 'Schedule deleted');
     jobs.reload();
   };
-  const formatKeep = (v) => {
-    if (!v) return <span className="muted">storage default</span>;
-    if (typeof v === 'object') return Object.entries(v).map(([k, n]) => `${k}=${n}`).join(', ') || <span className="muted">storage default</span>;
-    return String(v);
-  };
   return (
     <Page scope="pve" eyebrow="Proxmox" title="Backups & snapshots" lede="Scheduled backups copy your virtual machines and containers to backup storage, so you can get them back after a mistake or a dead disk. Snapshots are quick save points kept next to the disk." actions={<NodePicker nodes={nodes} value={node} onChange={setPicked} />}>
       <Section title="Schedules" hint="Backups Proxmox runs on its own. To back up one machine right now, right-click it in the list of machines." actions={readOnly ? null : <Btn kind="primary" onClick={() => editJob(null)}>New schedule</Btn>}>
@@ -1521,7 +1516,7 @@ export function Backups() {
               { key: 'schedule', head: 'When', cell: (j) => (<>{j.schedule != null ? String(j.schedule) : '-'}<span className="sub">{j['next-run'] ? `next ${when(j['next-run'])}` : ''}</span></>) },
               { key: 'storage', head: 'To', cell: (j) => (j.storage != null ? String(j.storage) : '-') },
               { key: 'mode', head: 'How', cell: (j) => ({ snapshot: 'While running', suspend: 'Brief pause', stop: 'Stop and start' }[j.mode] || String(j.mode || '-')) },
-              { key: 'keep', head: 'Keeps', cell: (j) => formatKeep(j['prune-backups']) },
+              { key: 'keep', head: 'Keeps', cell: (j) => backupRetention(j['prune-backups']) || <span className="muted">storage default</span> },
               { key: 'on', head: 'On', right: true, cell: (j) => <Switch label="Schedule enabled" checked={j.enabled == null || Number(j.enabled) === 1} onChange={(v) => toggle(j, v)} /> },
               { key: 'act', head: '', right: true, cell: (j) => (readOnly ? null : <div className="row-actions"><Btn sm onClick={() => editJob(j)}>Edit</Btn><Btn sm kind="danger" onClick={() => removeJob(j)}>Delete</Btn></div>) },
             ]}
