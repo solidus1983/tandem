@@ -3,7 +3,8 @@
 # then open http://your-server-ip:3040 and add your servers there.
 services:
   tandem:
-    image: ghcr.io/serversathome/tandem:latest
+    build: .
+    image: tandem:custom
     container_name: tandem
     restart: unless-stopped
     ports:
@@ -12,10 +13,11 @@ services:
       READ_ONLY: ${READ_ONLY:-false}        # true = look, do not touch
       ENABLE_SHELL: ${ENABLE_SHELL:-false}  # true = terminals and VM screens in the browser (read Security first)
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}     # only if you reach Tandem by a name instead of an IP
+      LOGIN: ${ENABLE_LOGIN:-false}         # true = enables login system
     volumes:
       # The servers you add (addresses and API keys) are remembered in this folder,
       # which Docker creates next to this file.
-      - ./tandem-data:/data
+      - /root/tandem-data:/data
       # Apps page: lets Tandem see and control EVERY container on this server (not only
       # TrueNAS catalog apps). Run Tandem on the TrueNAS box and uncomment the next line.
       # The socket is root-level access to the host, so read the Security section of the
