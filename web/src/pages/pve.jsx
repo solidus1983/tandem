@@ -1438,14 +1438,15 @@ function RestoreList({ pve, pveId, readOnly }) {
     }
     return [...by.values()].map((g) => {
       g.backups.sort((a, b) => b.time - a.time);
-      const now = res.find((r) => Number(r.vmid) === g.vmid);
-      return { ...g, name: (g.backups.find((b) => b.notes) || {}).notes || `ID ${g.vmid}`, now: now ? now.name || `ID ${now.vmid}` : null, sameName: now && (g.backups[0].notes || '') === (now.name || '') };
+      const now = Array.isArray(res) ? res.find((r) => Number(r.vmid) === g.vmid) : null;
+      const note = (g.backups.find((b) => b.notes != null && b.notes !== '') || {}).notes;
+      return { ...g, name: String(note != null ? note : `ID ${g.vmid}`), now: now ? String(now.name || `ID ${now.vmid}`) : null, sameName: now && String(g.backups[0].notes || '') === String(now.name || '') };
     });
   }, [pveId], 120000);
-  const rows = st.data || [];
+  const rows = Array.isArray(st.data) ? st.data : [];
   const gone = rows.filter((g) => !g.now);
   const mode = show || (gone.length ? 'gone' : 'all');
-  const shown = (mode === 'gone' ? gone : rows).filter((g) => !q || `${g.name} ${g.vmid}`.toLowerCase().includes(q.toLowerCase())).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const shown = (mode === 'gone' ? gone : rows).filter((g) => !q || `${g.name} ${g.vmid}`.toLowerCase().includes(q.toLowerCase())).sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true }));
   const restore = (g) => restoreMachine(ui, {
     name: g.name, kind: g.kind, vmid: g.vmid, backups: g.backups,
     targets: [{ pveId, pveName: me ? me.name : 'Proxmox', nodes: g.backups[0].nodes }],
@@ -1500,6 +1501,11 @@ export function Backups() {
     await ui.act(() => pve.del(`/cluster/backup/${enc(j.id)}`), 'Schedule deleted');
     jobs.reload();
   };
+  const formatKeep = (v) => {
+    if (!v) return <span className="muted">storage default</span>;
+    if (typeof v === 'object') return Object.entries(v).map(([k, n]) => `${k}=${n}`).join(', ') || <span className="muted">storage default</span>;
+    return String(v);
+  };
   return (
     <Page scope="pve" eyebrow="Proxmox" title="Backups & snapshots" lede="Scheduled backups copy your virtual machines and containers to backup storage, so you can get them back after a mistake or a dead disk. Snapshots are quick save points kept next to the disk." actions={<NodePicker nodes={nodes} value={node} onChange={setPicked} />}>
       <Section title="Schedules" hint="Backups Proxmox runs on its own. To back up one machine right now, right-click it in the list of machines." actions={readOnly ? null : <Btn kind="primary" onClick={() => editJob(null)}>New schedule</Btn>}>
@@ -1511,11 +1517,11 @@ export function Backups() {
             emptyHint="Nothing is being backed up automatically. Create a schedule with New schedule."
             onContext={readOnly ? undefined : (j, e) => ui.menu(e, [{ label: 'Edit…', onClick: () => editJob(j) }, '-', { label: 'Delete…', danger: true, onClick: () => removeJob(j) }])}
             cols={[
-              { key: 'what', head: 'Backs up', cls: 'name', cell: (j) => (<>{Number(j.all) ? 'Everything' : j.vmid ? `IDs ${j.vmid}` : j.pool ? `Pool ${j.pool}` : '-'}{j.exclude && <span className="sub">except {j.exclude}</span>}{j.comment && <span className="sub">{j.comment}</span>}</>) },
-              { key: 'schedule', head: 'When', cell: (j) => (<>{j.schedule}<span className="sub">{j['next-run'] ? `next ${when(j['next-run'])}` : ''}</span></>) },
-              { key: 'storage', head: 'To' },
-              { key: 'mode', head: 'How', cell: (j) => ({ snapshot: 'While running', suspend: 'Brief pause', stop: 'Stop and start' }[j.mode] || j.mode) },
-              { key: 'keep', head: 'Keeps', cell: (j) => j['prune-backups'] || <span className="muted">storage default</span> },
+              { key: 'what', head: 'Backs up', cls: 'name', cell: (j) => (<>{Number(j.all) ? 'Everything' : j.vmid ? `IDs ${j.vmid}` : j.pool ? `Pool ${j.pool}` : '-'}{j.exclude && <span className="sub">except {String(j.exclude)}</span>}{j.comment && <span className="sub">{String(j.comment)}</span>}</>) },
+              { key: 'schedule', head: 'When', cell: (j) => (<>{j.schedule != null ? String(j.schedule) : '-'}<span className="sub">{j['next-run'] ? `next ${when(j['next-run'])}` : ''}</span></>) },
+              { key: 'storage', head: 'To', cell: (j) => (j.storage != null ? String(j.storage) : '-') },
+              { key: 'mode', head: 'How', cell: (j) => ({ snapshot: 'While running', suspend: 'Brief pause', stop: 'Stop and start' }[j.mode] || String(j.mode || '-')) },
+              { key: 'keep', head: 'Keeps', cell: (j) => formatKeep(j['prune-backups']) },
               { key: 'on', head: 'On', right: true, cell: (j) => <Switch label="Schedule enabled" checked={j.enabled == null || Number(j.enabled) === 1} onChange={(v) => toggle(j, v)} /> },
               { key: 'act', head: '', right: true, cell: (j) => (readOnly ? null : <div className="row-actions"><Btn sm onClick={() => editJob(j)}>Edit</Btn><Btn sm kind="danger" onClick={() => removeJob(j)}>Delete</Btn></div>) },
             ]}
@@ -1538,8 +1544,9 @@ export function Backups() {
 function AllSnapshots({ pve, readOnly }) {
   const ui = useUI();
   const st = useLive(async () => {
-    const guests = (await pve.get('/cluster/resources', { type: 'vm' })).filter((g) => !Number(g.template) && g.status !== 'unknown');
-    const lists = await Promise.all(guests.map((g) => pve.get(`/nodes/${g.node}/${g.type}/${g.vmid}/snapshot`).then((l) => l.filter((x) => x.name !== 'current').map((x) => ({ ...x, g })), () => [])));
+    const res = await pve.get('/cluster/resources', { type: 'vm' });
+    const guests = (Array.isArray(res) ? res : []).filter((g) => !Number(g.template) && g.status !== 'unknown');
+    const lists = await Promise.all(guests.map((g) => pve.get(`/nodes/${g.node}/${g.type}/${g.vmid}/snapshot`).then((l) => (Array.isArray(l) ? l : []).filter((x) => x.name !== 'current').map((x) => ({ ...x, g })), () => [])));
     return lists.flat().sort((a, b) => (a.snaptime || 0) - (b.snaptime || 0));
   }, [], 60000);
   const ns = useLive(() => notifyAction('status').catch(() => null), [], 300000);

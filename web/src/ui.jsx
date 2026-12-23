@@ -177,7 +177,7 @@ function compare(a, b) {
 
 export function Table({ cols, rows, rowKey, onRow, empty, emptyHint, rowClass, onContext, sortable = true }) {
   const [order, setOrder] = useState(null); // { key, dir: 1 | -1 }
-  if (!rows || rows.length === 0) {
+  if (!Array.isArray(rows) || rows.length === 0) {
     return (
       <div className="empty">
         <strong>{empty || 'Nothing here yet'}</strong>

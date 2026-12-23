@@ -416,6 +416,22 @@ export default function App() {
   );
 }
 
+class PageBoundary extends React.Component {
+  constructor(props) { super(props); this.state = { error: null }; }
+  static getDerivedStateFromError(error) { return { error }; }
+  render() {
+    if (!this.state.error) return this.props.children;
+    const msg = this.state.error.message || String(this.state.error);
+    return (
+      <div className="error-box">
+        <strong>This page ran into a problem.</strong>
+        <p style={{ margin: '6px 0 10px' }}>{msg}</p>
+        <button type="button" className="btn sm" onClick={() => this.setState({ error: null })}>Try again</button>
+      </div>
+    );
+  }
+}
+
 // The frame around every page. Themes add their own chrome here (top bars,
 // window title bars, docks, taskbars); see chrome.jsx.
 function Frame({ status, route, hasPve, hasTn, hasDocker, tnNav, blocked, hideUpdate, setHideUpdate }) {
@@ -571,7 +587,7 @@ function Frame({ status, route, hasPve, hasTn, hasDocker, tnNav, blocked, hideUp
                 <a href="#/servers">Add one under Servers.</a>
               </div>
             ) : (
-              <React.Fragment key={`${route}|${status.shown.pve.map((x) => x.id).join()}|${status.shown.tn.map((x) => x.id).join()}|${(status.shown.pbs || []).map((x) => x.id).join()}|${onePicked ? onePicked.id : ''}`}>
+              <PageBoundary key={`${route}|${status.shown.pve.map((x) => x.id).join()}|${status.shown.tn.map((x) => x.id).join()}|${(status.shown.pbs || []).map((x) => x.id).join()}|${onePicked ? onePicked.id : ''}`}>
                 {(
                   <>
                     {oneEvery.length > 1 && (
@@ -589,7 +605,7 @@ function Frame({ status, route, hasPve, hasTn, hasDocker, tnNav, blocked, hideUp
                     <ServerScope pve={oneKind === 'pve' ? onePicked : status.curPve} tn={oneKind === 'tn' ? onePicked : status.curTn} pbs={oneKind === 'pbs' ? onePicked : null}>{resolve(route, oneKind === 'pve' ? false : status.allPve, oneKind === 'tn' ? false : status.allTn)}</ServerScope>
                   </>
                 )}
-              </React.Fragment>
+              </PageBoundary>
             )}
           </main>
         </div>
